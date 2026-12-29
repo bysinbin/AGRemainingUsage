@@ -209,6 +209,7 @@ fn main() {
         .with_title("Antigravity Kota")
         .with_decorations(false)
         .with_transparent(true)
+        .with_taskbar(false)
         .with_inner_size(initial_size)
         .with_min_inner_size(min_inner_size)
         .with_resizable(!start_in_rail)

@@ -58,6 +58,8 @@ Widget, görev çubuğunu ve çoklu monitör / yüksek DPI ayarlarını dikkate 
 
 ## Sistem Tepsisi Kontrolleri
 
+Widget Windows görev çubuğunda ve Alt+Tab listesinde görünmez; yalnızca sistem tepsisi ikonu ile yönetilir.
+
 - **Sol tık:** Widget'ı göster / gizle
 - **Sağ tık menüsü:** Göster/Gizle, Şimdi Yenile, Sola Yapıştır, Sağa Yapıştır, Her Zaman Üstte, Demo Modu, Çıkış
 

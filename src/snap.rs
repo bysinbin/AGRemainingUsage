@@ -293,17 +293,28 @@ unsafe fn install_frameless_nccalcsize_subclass(hwnd: isize) {
     use core::sync::atomic::{AtomicIsize, Ordering};
 
     const GWLP_WNDPROC: i32 = -4;
+    const GWL_EXSTYLE: i32 = -20;
+    const WM_STYLECHANGING: u32 = 0x007C;
     const WM_NCCALCSIZE: u32 = 0x0083;
+    const WS_EX_TOOLWINDOW: u32 = 0x0000_0080;
+    const WS_EX_APPWINDOW: u32 = 0x0004_0000;
     const SWP_NOSIZE: u32 = 0x0001;
     const SWP_NOMOVE: u32 = 0x0002;
     const SWP_NOZORDER: u32 = 0x0004;
     const SWP_NOACTIVATE: u32 = 0x0010;
     const SWP_FRAMECHANGED: u32 = 0x0020;
 
+    #[repr(C)]
+    struct StyleStruct {
+        style_old: u32,
+        style_new: u32,
+    }
+
     static PREV_WNDPROC: AtomicIsize = AtomicIsize::new(0);
 
     #[link(name = "user32")]
     unsafe extern "system" {
+        fn GetWindowLongPtrW(hwnd: isize, index: i32) -> isize;
         fn SetWindowLongPtrW(hwnd: isize, index: i32, new_long: isize) -> isize;
         fn CallWindowProcW(
             prev_wnd_func: isize,
@@ -325,8 +336,8 @@ unsafe fn install_frameless_nccalcsize_subclass(hwnd: isize) {
     }
 
     // Override winit's default `MARKER_UNDECORATED_SHADOW` `WM_NCCALCSIZE` quirk
-    // (`top += 1; bottom += 1;`), which draws a 1px grey line at the top and clips
-    // the bottom 1px border of our rounded pill.
+    // (`top += 1; bottom += 1;`) and keep `WS_EX_TOOLWINDOW` sticky whenever winit
+    // rewrites `GWL_EXSTYLE` (e.g. toggling `Visible`, `Resizable`, or `AlwaysOnTop`).
     unsafe extern "system" fn frameless_wndproc(
         hwnd: isize,
         msg: u32,
@@ -335,6 +346,12 @@ unsafe fn install_frameless_nccalcsize_subclass(hwnd: isize) {
     ) -> isize {
         if msg == WM_NCCALCSIZE && wparam != 0 && unsafe { IsZoomed(hwnd) } == 0 {
             return 0;
+        }
+        if msg == WM_STYLECHANGING && (wparam as i32) == GWL_EXSTYLE && lparam != 0 {
+            unsafe {
+                let s = &mut *(lparam as *mut StyleStruct);
+                s.style_new = (s.style_new & !WS_EX_APPWINDOW) | WS_EX_TOOLWINDOW;
+            }
         }
         let prev = PREV_WNDPROC.load(Ordering::Acquire);
         if prev != 0 {
@@ -353,6 +370,9 @@ unsafe fn install_frameless_nccalcsize_subclass(hwnd: isize) {
         let prev = SetWindowLongPtrW(hwnd, GWLP_WNDPROC, new_proc);
         if prev != 0 {
             PREV_WNDPROC.store(prev, Ordering::Release);
+            let ex_style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32;
+            let desired_ex_style = (ex_style & !WS_EX_APPWINDOW) | WS_EX_TOOLWINDOW;
+            let _ = SetWindowLongPtrW(hwnd, GWL_EXSTYLE, desired_ex_style as isize);
             let _ = SetWindowPos(
                 hwnd,
                 0,
